@@ -25,6 +25,10 @@ def parse_messages(payload):
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if urlparse(self.path).path in ("/", "/health"):
+            self.send_response(200); self.end_headers()
+            self.wfile.write(b"Dexter booking bot webhook is live. Meta callback path: /webhook")
+            return
         q = parse_qs(urlparse(self.path).query)
         token = os.environ.get("WHATSAPP_VERIFY_TOKEN", "")
         if (q.get("hub.mode", [""])[0] == "subscribe"

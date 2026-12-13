@@ -9,3 +9,5 @@ services:
         value: dexter-verify-2026
       - key: PHONE_NUMBER_ID
         value: "1412040398651136"
+      - key: WHATSAPP_TOKEN
+        sync: false

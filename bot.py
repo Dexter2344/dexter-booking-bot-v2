@@ -14,10 +14,15 @@ BOOK_WORDS = ("book", "appointment", "reserve", "schedule")
 PRICE_WORDS = ("price", "prices", "how much", "cost", "services", "menu", "offer")
 
 
+DEFAULT_CONFIG = {'business_name': 'Dexter Salon (Demo)', 'business_type': 'salon', 'currency': '£', 'faqs': [{'answer': "We're at {location}. Walk-ins welcome when chairs are free, but booking is best.", 'keywords': ['where', 'location', 'address']}, {'answer': 'Our hours: {hours}.', 'keywords': ['open', 'hours', 'close', 'closing']}, {'answer': "There's street parking nearby. Arrive 5 minutes early if you can.", 'keywords': ['park', 'parking']}], 'ghost_followup_hours': 24, 'hours': 'Mon–Sat 9am–7pm, Sun closed', 'location': 'Demo address — replace per business', 'owner_notify_phone': '', 'reminder_hours_before': 24, 'services': [{'aliases': ['cut', 'hair cut'], 'duration_min': 45, 'name': 'Haircut', 'price': 35}, {'aliases': ['braiding', 'cornrows'], 'duration_min': 180, 'name': 'Braids', 'price': 80}, {'aliases': ['color', 'dye', 'balayage'], 'duration_min': 120, 'name': 'Colour', 'price': 65}, {'aliases': ['blowdry', 'blow out'], 'duration_min': 40, 'name': 'Blow Dry', 'price': 30}]}
+
 def load_config(path=None):
     path = path or os.environ.get("BUSINESS_CONFIG", os.path.join(BASE, "config/demo_salon.json"))
-    with open(path) as f:
-        return json.load(f)
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (FileNotFoundError, OSError):
+        return json.loads(json.dumps(DEFAULT_CONFIG))
 
 
 def db(path=None):
@@ -219,13 +224,19 @@ def send_whatsapp(to, body, dry_run=None):
         data=json.dumps({"messaging_product": "whatsapp", "to": to,
                          "type": "text", "text": {"body": body}}).encode(),
         headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
-        from dynamic_credentials import add_surrogate_to_request
-        add_surrogate_to_request(req, "custom.whatsapp-cloud-api", allowed_hosts=["graph.facebook.com"])
-    except Exception as e:
-        print(f"[send auth error] {e}")
-        return {"error": str(e)}
+    token = os.environ.get("WHATSAPP_TOKEN", "").strip()
+    if token:
+        # Hosted deployment (e.g. Render): token comes from the host's env vars,
+        # entered by the account owner there — never in code, files or chat.
+        req.add_header("Authorization", f"Bearer {token}")
+    else:
+        try:
+            sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
+            from dynamic_credentials import add_surrogate_to_request
+            add_surrogate_to_request(req, "custom.whatsapp-cloud-api", allowed_hosts=["graph.facebook.com"])
+        except Exception as e:
+            print(f"[send auth error] {e}")
+            return {"error": str(e)}
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())
