@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: dexter-booking-bot
+    runtime: python
+    buildCommand: ""
+    startCommand: python3 webhook.py $PORT
+    envVars:
+      - key: WHATSAPP_VERIFY_TOKEN
+        value: dexter-verify-2026
+      - key: PHONE_NUMBER_ID
+        value: "1412040398651136"
